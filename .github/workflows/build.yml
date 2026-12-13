@@ -1,0 +1,106 @@
+name: Build plugin
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ "v*" ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+          - name: macOS
+            os: macos-14
+          - name: Linux
+            os: ubuntu-22.04
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libwebkit2gtk-4.1-dev libgtk-3-dev \
+            libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev \
+            libxext-dev libxinerama-dev libxrandr-dev libxrender-dev ninja-build
+
+      - name: WebView2 SDK (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          nuget install Microsoft.Web.WebView2 -Version 1.0.2903.40 -OutputDirectory "$env:RUNNER_TEMP\nuget"
+          "WEBVIEW2_DIR=$env:RUNNER_TEMP\nuget" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Configure
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            cmake -B build -G "Visual Studio 17 2022" -A x64 -DJUCE_WEBVIEW2_PACKAGE_LOCATION="$WEBVIEW2_DIR"
+          elif [ "$RUNNER_OS" = "Linux" ]; then
+            cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          else
+            cmake -B build -G Xcode
+          fi
+
+      - name: Build
+        run: cmake --build build --config Release --parallel 4
+
+      - name: Collect files
+        shell: bash
+        run: |
+          mkdir -p dist
+          ART="build/MusicTheoryTools_artefacts"
+          [ -d "$ART/Release" ] && ART="$ART/Release"
+          cp -R "$ART/VST3/"*.vst3 dist/
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            cp -R "$ART/AU/"*.component dist/
+            cp -R "$ART/Standalone/"*.app dist/
+            # ad-hoc sign so macOS will load it (not notarized)
+            for f in dist/*; do codesign --force --deep -s - "$f"; done
+          elif [ "$RUNNER_OS" = "Windows" ]; then
+            cp "$ART/Standalone/"*.exe dist/
+          else
+            cp "$ART/Standalone/Music Theory Tools" "dist/Music Theory Tools"
+          fi
+          cp README.md web/LICENSE-*.txt dist/
+          ls -la dist
+
+      - name: Zip
+        shell: bash
+        run: |
+          cd dist
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            7z a -tzip "../MusicTheoryTools-${{ matrix.name }}.zip" .
+          else
+            zip -ry "../MusicTheoryTools-${{ matrix.name }}.zip" .
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MusicTheoryTools-${{ matrix.name }}
+          path: MusicTheoryTools-${{ matrix.name }}.zip
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: out/*.zip
