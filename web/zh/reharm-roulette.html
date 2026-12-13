@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reharm Roulette — Emocute</title>
+<script src="../tone.js"></script>
+<style>
+  :root{--bg:#0e0e12;--panel:#16161d;--ink:#e9e9f0;--dim:#8a8a99;
+    --accent:#c9a86a;--accent2:#6a9ec9;--line:#26262f;--warn:#c96a6a;--good:#6ac98f;
+    --fT:#6ac98f;--fS:#c9a86a;--fD:#c96a9e;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:-apple-system,"Hiragino Kaku Gothic ProN",sans-serif;
+    line-height:1.55;padding:24px;max-width:1020px;margin:0 auto}
+  h1{font-size:20px;font-weight:600}h1 .sub{color:var(--dim);font-weight:400;font-size:13px;margin-left:10px}
+  .tagline{color:var(--dim);font-size:13px;margin:6px 0 16px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+  label.lbl{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.08em;display:block;margin-bottom:7px}
+  input[type=text]{width:100%;background:#1d1d26;color:var(--ink);border:1px solid var(--line);
+    border-radius:8px;padding:11px 13px;font-size:15px;font-family:ui-monospace,Menlo,monospace}
+  input[type=text]:focus{outline:none;border-color:var(--accent)}
+  .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+  button{background:#1d1d26;color:var(--ink);border:1px solid var(--line);border-radius:8px;
+    padding:8px 13px;font-size:13px;font-family:inherit;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.gacha{background:var(--accent2);color:#06121d;border-color:var(--accent2);font-weight:600;font-size:14px;padding:10px 18px}
+  button.reset{margin-left:auto}
+  .presets button{font-size:12px}
+  .techs{display:flex;flex-wrap:wrap;gap:7px;margin-top:4px}
+  .techs button small{color:var(--dim);font-size:10px;margin-left:5px}
+  .verdict{font-size:13px;margin:4px 0 0;padding:8px 12px;border-radius:8px}
+  .verdict.cliche{background:#2a1414;color:var(--warn);border:1px solid #4a2020}
+  .verdict.fresh{background:#14241a;color:var(--good);border:1px solid #204a30}
+  .target{font-size:12px;color:var(--accent2);margin:10px 0 2px}
+  .stage{display:grid;grid-template-columns:70px 1fr 44px;gap:14px;align-items:center;
+    padding:14px 16px;border-radius:12px;border:1px solid var(--line);margin-bottom:10px;background:var(--panel)}
+  .stage.after{border-color:var(--accent2)}
+  .tag{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{font-family:ui-monospace,Menlo,monospace;font-size:15px;padding:6px 11px 4px;border-radius:8px;
+    background:#1d1d26;border:1px solid var(--line);cursor:pointer;text-align:center;transition:.12s}
+  .chip:hover{border-color:var(--accent)}
+  .chip.sel{border-color:var(--accent2);box-shadow:0 0 0 1px var(--accent2) inset}
+  .chip.changed{border-color:var(--accent);color:var(--accent);background:#241d10}
+  .chip .fn{display:block;font-size:9px;margin-top:2px;letter-spacing:.05em}
+  .fn.T{color:var(--fT)}.fn.S{color:var(--fS)}.fn.D{color:var(--fD)}.fn.x{color:var(--dim)}
+  .play{width:42px;height:42px;border-radius:8px;background:#1d1d26;border:1px solid var(--line);
+    color:var(--ink);font-size:16px;cursor:pointer}
+  .applied{font-size:12px;color:var(--accent2);margin:2px 0 12px;min-height:16px}
+  .status{font-size:11px;color:var(--dim);margin-bottom:12px}.status b{color:var(--good)}
+  .err{color:var(--warn);font-size:13px;margin-top:8px}
+  .footer{margin-top:18px;color:var(--dim);font-size:12px;border-top:1px solid var(--line);padding-top:14px}
+  .footer code{background:#1d1d26;padding:1px 5px;border-radius:4px;font-size:11px}
+
+/* ---- design language v2 (rolled-in; later rules override standard tokens / toy-specific vars kept) ---- */
+:root{--bg:#0b0b0f;--bg2:#0f0f15;--panel:#15151c;--surface2:#1b1b24;
+ --ink:#ececf2;--dim:#8c8c9a;--line:#262630;
+ --accent:#cfac6e;--accent-soft:#e0c894;--accent2:#6fa3cf;--good:#6fc996;--warn:#cf6f6f;
+ --radius:14px;--radius-sm:9px;--ease:cubic-bezier(.2,.7,.3,1);}
+html{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{background:radial-gradient(120% 80% at 50% -10%, #16131c 0%, var(--bg2) 38%, var(--bg) 75%) fixed;
+ font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Segoe UI",sans-serif}
+button,select,input{transition:border-color .18s var(--ease),transform .18s var(--ease),box-shadow .18s var(--ease),background .18s var(--ease)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:none;box-shadow:0 0 0 2px rgba(207,172,110,.5);border-color:var(--accent)}
+button:hover{border-color:var(--accent)}
+::-webkit-scrollbar{width:11px;height:11px}::-webkit-scrollbar-thumb{background:#26262f;border-radius:8px;border:3px solid transparent;background-clip:content-box}
+.chip{transition:border-color .15s var(--ease),transform .15s var(--ease)}.chip:hover{transform:translateY(-1px)}.stage{transition:border-color .2s var(--ease)}
+</style>
+</head>
+<body>
+  <h1>Reharm Roulette <span class="sub">同一个进行，走得更远。</span></h1>
+  <p class="tagline">在级数进行里加入重配和声技巧来“扭曲”它，对比试听前后效果。点击和弦可单独重配。</p>
+
+  <div class="panel">
+    <label class="lbl">进行（级数，空格分隔）</label>
+    <input type="text" id="prog" value="Imaj7 VIm7 IIm7 V7" spellcheck="false">
+    <div class="row presets">
+      <span style="font-size:11px;color:var(--dim)">预设：</span>
+      <button data-p="IIm7 V7 Imaj7">ii–V–I</button>
+      <button data-p="VIm7 IV Imaj7 V7">VIm–IV–I–V（平庸）</button>
+      <button data-p="Imaj7 VIm7 IIm7 V7">循环</button>
+      <button data-p="Imaj7 IV V Imaj7">I–IV–V（平庸）</button>
+      <button data-p="IIm7 V7 IIIm7 VI7 IIm7 V7 Imaj7">长 ii–V</button>
+    </div>
+    <div id="verdict"></div>
+    <div class="err" id="err"></div>
+    <div class="target" id="target"></div>
+    <div class="row" style="margin-top:8px">
+      <button class="gacha" id="gacha"><svg viewBox="0 0 24 24" width="14" height="14" style="vertical-align:-3px" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="9" cy="9" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.3" fill="currentColor" stroke="none"/><circle cx="9" cy="15" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.3" fill="currentColor" stroke="none"/></svg> 抽卡（自动扭曲）</button>
+      <span style="font-size:11px;color:var(--dim);margin-left:6px">— 或选择技巧应用 ↓</span>
+      <button class="reset" id="reset"><svg viewBox="0 0 24 24" width="13" height="13" style="vertical-align:-2px" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12a7 7 0 1 0 2-4.9"/><path d="M4 4v4h4"/></svg> 重置</button>
+    </div>
+    <div class="techs" id="techs"></div>
+  </div>
+
+  <div class="status" id="status">音源加载中…（加载完成前用三角波代替）</div>
+  <div class="stage"><span class="tag">before</span><div class="chips" id="cb"></div><button class="play" id="pb"><svg viewBox="0 0 12 12" width="12" height="12" style="vertical-align:-1px"><path d="M3 2.2v7.6L9.5 6z" fill="currentColor"/></svg></button></div>
+  <div class="applied" id="applied"></div>
+  <div class="stage after"><span class="tag">after</span><div class="chips" id="ca"></div><button class="play" id="pa"><svg viewBox="0 0 12 12" width="12" height="12" style="vertical-align:-1px"><path d="M3 2.2v7.6L9.5 6z" fill="currentColor"/></svg></button></div>
+
+  <div class="footer">
+    级数 = 以大调音阶为准（Studio v7）。功能标记 <span class="fn T">T</span>=主 <span class="fn S">S</span>=下属 <span class="fn D">D</span>=属。<br>
+    发音 = 低音（根音）＋ 无根音上方声部。技巧遵循 <code>REHARM_TABLE</code> / <code>reharm_loop.py</code> 的理念。
+    点击 after 里的和弦，可以只对“那一个”应用技巧。
+  </div>
+
+<script>
+const NUM={I:0,II:2,III:4,IV:5,V:7,VI:9,VII:11};
+const NUM_REV=["I","♭II","II","♭III","III","IV","♭V","V","♭VI","VI","♭VII","VII"];
+const Q={"maj7":[0,4,7,11],"maj9":[0,4,7,11,14],"maj7#11":[0,4,7,11,18],"m7":[0,3,7,10],"m9":[0,3,7,10,14],
+  "7":[0,4,7,10],"9":[0,4,7,10,14],"13":[0,4,7,10,14,21],"m7b5":[0,3,6,10],"dim7":[0,3,6,9],"6":[0,4,7,9],"m6":[0,3,7,9],"":[0,4,7]};
+function parseToken(tok){
+  const m=tok.match(/^([b#♭♯]?)([IViv]+)(.*)$/); if(!m)return null;
+  let [,acc,num,qual]=m; num=num.toUpperCase(); if(!(num in NUM))return null;
+  let pc=NUM[num]; if(acc==="b"||acc==="♭")pc--; if(acc==="#"||acc==="♯")pc++; pc=((pc%12)+12)%12;
+  qual=qual.trim(); if(!(qual in Q)){const diat={0:"maj7",2:"m7",4:"m7",5:"maj7",7:"7",9:"m7",11:"m7b5"};qual=diat[pc]||"7";}
+  return {pc,q:qual};
+}
+function parseProg(s){const t=s.trim().split(/\s+/).filter(Boolean);const o=[];for(const x of t){const p=parseToken(x);if(!p)return null;o.push(p);}return o.length?o:null;}
+function chordName(c){return NUM_REV[c.pc]+(c.q===""?"":c.q);}
+function fnOf(c){ // function labels
+  if(c._sec)return"x";
+  const m=c.pc;
+  if([0,4,9].includes(m)&&!["7","9","13"].includes(c.q))return"T";
+  if([2,5].includes(m))return"S";
+  if([7,11].includes(m)||["7","9","13"].includes(c.q))return"D";
+  return"x";
+}
+const isDom=c=>["7","9","13"].includes(c.q);
+const isMajT=c=>["maj7","maj9","","6"].includes(c.q);
+const isMinT=c=>["m7","m9","m6"].includes(c.q);
+
+// technique: (prog, idx|null) → newProg. With idx, only that chord (insertions act around idx)
+const TECHS={
+  tritone:{label:"Tritone sub",hint:"V7→♭II7",fn:(p,i)=>p.map((c,j)=>(scope(i,j)&&isDom(c))?{pc:(c.pc+6)%12,q:c.q,_chg:1}:c)},
+  backdoor:{label:"Backdoor",hint:"V7→♭VII7",fn:(p,i)=>p.map((c,j)=>(scope(i,j)&&isDom(c))?{pc:(c.pc+10)%12,q:"7",_chg:1}:c)},
+  cmediant:{label:"Chromatic mediant",hint:"Imaj7→♭VImaj7",fn:(p,i)=>p.map((c,j)=>(scope(i,j)&&isMajT(c))?{pc:(c.pc+8)%12,q:c.q===""?"maj7":c.q,_chg:1}:c)},
+  lydian:{label:"Lydian ♯11",hint:"maj7→maj7♯11",fn:(p,i)=>p.map((c,j)=>(scope(i,j)&&c.q==="maj7")?{pc:c.pc,q:"maj7#11",_chg:1}:c)},
+  iivins:{label:"插入 ii–V",hint:"在目标前加 ii–V",fn:(p,i)=>{const o=[];p.forEach((c,j)=>{if(scope(i,j)&&(isMajT(c)||isMinT(c))){o.push({pc:(c.pc+2)%12,q:"m7",_chg:1});o.push({pc:(c.pc+7)%12,q:"7",_chg:1});}o.push(c);});return o;}},
+  secdom:{label:"Secondary dom",hint:"插入 V7/x",fn:(p,i)=>{const o=[];p.forEach((c,j)=>{if(j>0&&scope(i,j)&&(isMajT(c)||isMinT(c)))o.push({pc:(c.pc+7)%12,q:"7",_chg:1,_sec:1});o.push(c);});return o;}},
+  modal:{label:"Modal interchange",hint:"从平行小调借用",fn:(p,i)=>p.map((c,j)=>{if(!scope(i,j))return c;
+    if(c.pc===5&&isMajT(c))return{pc:5,q:"m7",_chg:1};          // IV→ivm7
+    if(c.pc===9&&isMinT(c))return{pc:8,q:"maj7",_chg:1};        // vi→♭VImaj7
+    if(c.pc===2&&isMinT(c))return{pc:2,q:"m7b5",_chg:1};        // ii→iiø
+    if(c.pc===4&&isMinT(c))return{pc:3,q:"maj7",_chg:1};        // iii→♭IIImaj7
+    return c;})},
+  dimpass:{label:"Dim passing",hint:"全音之间加 dim7",fn:(p,i)=>{const o=[];p.forEach((c,j)=>{o.push(c);const n=p[j+1];if(n&&scope(i,j)){const d=((n.pc-c.pc)%12+12)%12;if(d===2)o.push({pc:(c.pc+1)%12,q:"dim7",_chg:1,_sec:1});}});return o;}},
+  thirds:{label:"下行三度链",hint:"根音逐次小三度",fn:(p,i)=>p.map((c,j)=>j>0?{pc:((p[0].pc-3*j)%12+120)%12,q:isMinT(c)?"m7":"maj7",_chg:1}:c)},
+};
+let _selIdx=null;
+function scope(i,j){return i===null||i===j;}
+
+const CLICHE=[{n:"VIm-IV-I-V",s:[9,5,0,7]},{n:"I-V-VIm-IV",s:[0,7,9,5]},{n:"I-IV-V",s:[0,5,7]},{n:"IIm-V-I",s:[2,7,0]}];
+function freshness(prog){ // 0-100, higher = less ordinary
+  let score=20;
+  const qset=new Set(prog.map(c=>c.q));
+  score+=qset.size*6;
+  prog.forEach(c=>{if(["maj7#11","dim7","m7b5","13","7alt"].includes(c.q))score+=8;if(c._sec)score+=6;});
+  const pcs=prog.map(c=>c.pc).join(",");
+  CLICHE.forEach(cl=>{if(pcs.startsWith(cl.s.join(",")))score-=35;});
+  return Math.max(0,Math.min(100,score));
+}
+function judge(prog){
+  const pcs=prog.map(c=>c.pc);
+  for(const cl of CLICHE)if(pcs.length>=cl.s.length&&cl.s.every((v,i)=>pcs[i]===v))
+    return {cliche:true,msg:`老套循环（${cl.n}）。值得用 REHARM 技巧扭曲一下。`};
+  const plain=prog.filter(c=>["","maj7","m7","7"].includes(c.q)).length;
+  if(plain===prog.length&&prog.length<=4)return {cliche:true,msg:"太直白了。加一个 chromatic mediant 或 tritone sub。"};
+  return {cliche:false,msg:"还不错。想走得更远就再用技巧吧。"};
+}
+
+let before=null,after=null;
+const $cb=document.getElementById("cb"),$ca=document.getElementById("ca"),$err=document.getElementById("err"),
+  $prog=document.getElementById("prog"),$applied=document.getElementById("applied"),$techs=document.getElementById("techs"),
+  $verdict=document.getElementById("verdict"),$target=document.getElementById("target"),$status=document.getElementById("status");
+
+Object.entries(TECHS).forEach(([k,t])=>{const b=document.createElement("button");
+  b.innerHTML=`${t.label}<small>${t.hint}</small>`;b.onclick=()=>applyTech(k);$techs.appendChild(b);});
+document.querySelectorAll(".presets button").forEach(b=>b.onclick=()=>{$prog.value=b.dataset.p;_selIdx=null;refresh();});
+document.getElementById("reset").onclick=()=>{_selIdx=null;refresh();};
+
+function chip(c,after,idx,base){
+  const span=document.createElement("span");
+  const changed=after&&(c._chg||(base&&(!base[idx]||base[idx].pc!==c.pc||base[idx].q!==c.q)));
+  span.className="chip"+(changed?" changed":"")+((after&&_selIdx===idx)?" sel":"");
+  const fn=fnOf(c);
+  span.innerHTML=`${chordName(c)}<span class="fn ${fn}">${fn}</span>`;
+  if(after)span.onclick=()=>{_selIdx=(_selIdx===idx?null:idx);refresh();};
+  return span;
+}
+function refresh(){
+  $err.textContent="";$cb.innerHTML="";$ca.innerHTML="";after=null;$applied.textContent="";
+  before=parseProg($prog.value);
+  if(!before){$err.textContent="无法解析进行。例：Imaj7 VIm7 IIm7 V7";$verdict.innerHTML="";$target.textContent="";return;}
+  before.forEach((c,i)=>$cb.appendChild(chip(c,false,i,null)));
+  after=before.map(c=>({...c}));
+  after.forEach((c,i)=>$ca.appendChild(chip(c,true,i,before)));
+  const v=judge(before);
+  $verdict.className="verdict "+(v.cliche?"cliche":"fresh");
+  $verdict.innerHTML=(v.cliche?"⚠ ":"✓ ")+v.msg+`　<span style="color:var(--dim)">新鲜度 ${freshness(before)}</span>`;
+  $target.textContent=_selIdx===null?"对象：整个进行（点击 after 的和弦可单独指定）":`对象：${_selIdx+1} 个（${chordName(before[_selIdx])}）— 再点一次取消`;
+}
+function applyTech(key){
+  if(!before)return;const t=TECHS[key];
+  const src=after||before.map(c=>({...c}));
+  const res=t.fn(src.map(c=>({...c})), _selIdx);
+  after=res;
+  $ca.innerHTML="";after.forEach((c,i)=>$ca.appendChild(chip(c,true,i,before)));
+  $applied.textContent="↓ 应用： "+t.label+(_selIdx!==null?`（${_selIdx+1}个）`:"（整体）")+`　→ 新鲜度 ${freshness(after)}`;
+}
+function gacha(){
+  if(!before)return;_selIdx=null;
+  const keys=Object.keys(TECHS);
+  const shuffled=keys.map((k,i)=>[k,(i*7+before.length*3)%keys.length]).sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
+  let prog=before.map(c=>({...c}));const names=[];
+  shuffled.slice(0,2).forEach(k=>{const r=TECHS[k].fn(prog,null);if(JSON.stringify(r)!==JSON.stringify(prog)){prog=r;names.push(TECHS[k].label);}});
+  if(!names.length){prog=TECHS.cmediant.fn(prog,null);names.push(TECHS.cmediant.label);}
+  after=prog;$ca.innerHTML="";after.forEach((c,i)=>$ca.appendChild(chip(c,true,i,before)));
+  $applied.textContent="抽卡 "+names.join(" + ")+`　→ 新鲜度 ${freshness(after)}`;
+}
+document.getElementById("gacha").onclick=gacha;
+$prog.addEventListener("input",()=>{_selIdx=null;refresh();});
+
+// ---- sound source ----
+let sampler=null,fb=null,ready=false;
+fb=new Tone.PolySynth(Tone.Synth,{oscillator:{type:"triangle"},envelope:{attack:.01,decay:.3,sustain:.4,release:1.0}}).toDestination();fb.volume.value=-13;
+function initSampler(){sampler=new Tone.Sampler({
+  urls:{A1:"A1.mp3",C2:"C2.mp3","D#2":"Ds2.mp3","F#2":"Fs2.mp3",A2:"A2.mp3",C3:"C3.mp3","D#3":"Ds3.mp3","F#3":"Fs3.mp3",
+    A3:"A3.mp3",C4:"C4.mp3","D#4":"Ds4.mp3","F#4":"Fs4.mp3",A4:"A4.mp3",C5:"C5.mp3"},
+  baseUrl:"https://tonejs.github.io/audio/salamander/",
+  onload:()=>{ready=true;$status.innerHTML="音源： <b>Salamander Grand Piano</b> 加载完成。";},
+  onerror:()=>{$status.textContent="音源加载失败 — 正用三角波代替。";}}).toDestination();sampler.volume.value=-7;}
+function voiceObj(){return (ready&&sampler)?sampler:fb;}
+function midiToNote(m){const n=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"][((m%12)+12)%12];return n+(Math.floor(m/12)-1);}
+function rootlessUpper(c){ // simple rootless (3-5-7-9) around C4
+  const iv=Q[c.q],find=arr=>{const f=iv.find(x=>arr.includes(x%12));return f===undefined?null:f;};
+  const t=[find([3,4]),find([6,7,8]),find([10,11]),iv.some(x=>x%12===2)?14:null].filter(x=>x!=null);
+  return (t.length?t:iv.filter(x=>x!==0)).map(x=>60+c.pc+x);
+}
+async function playProg(prog){
+  if(!prog)return;await Tone.start();if(!sampler)initSampler();const v=voiceObj();let t=Tone.now();
+  prog.forEach(c=>{
+    const bass=midiToNote(36+c.pc);              // root around C2
+    const upper=rootlessUpper(c).map(midiToNote);
+    v.triggerAttackRelease(bass,0.85,t);
+    v.triggerAttackRelease(upper,0.85,t+0.02);
+    t+=0.92;
+  });
+}
+document.getElementById("pb").onclick=()=>playProg(before);
+document.getElementById("pa").onclick=()=>playProg(after||before);
+refresh();
+</script>
+<script src="../bridge.js"></script>
+</body>
+</html>

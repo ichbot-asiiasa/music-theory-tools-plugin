@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Voicing Lab — Emocute</title>
+<script src="../tone.js"></script>
+<style>
+  :root{--bg:#0b0b0f;--bg2:#0f0f15;--panel:#15151c;--surface2:#1b1b24;
+    --ink:#ececf2;--dim:#8c8c9a;--line:#262630;
+    --accent:#cfac6e;--accent-soft:#e0c894;--accent2:#6fa3cf;--hit:#cfac6e;--warn:#cf6f6f;--good:#6fc996;
+    --radius:14px;--radius-sm:9px;--ease:cubic-bezier(.2,.7,.3,1);}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+  body{color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Segoe UI",sans-serif;
+    line-height:1.55;padding:40px 24px 48px;max-width:1120px;margin:0 auto;
+    background:radial-gradient(120% 80% at 50% -10%, #16131c 0%, var(--bg2) 38%, var(--bg) 75%);}
+  h1{font-size:clamp(22px,3.4vw,26px);font-weight:700;letter-spacing:-.01em}
+  h1 .sub{color:var(--dim);font-weight:400;font-size:13px;margin-left:10px}
+  .tagline{color:var(--dim);font-size:13.5px;margin:8px 0 22px}
+  .controls{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:14px;
+    box-shadow:0 1px 0 rgba(255,255,255,.02) inset}
+  .field{display:flex;flex-direction:column;gap:7px}
+  .field label{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.1em}
+  select,button{background:var(--surface2);color:var(--ink);border:1px solid var(--line);
+    border-radius:var(--radius-sm);padding:9px 13px;font-size:14px;font-family:inherit;cursor:pointer;
+    transition:border-color .18s var(--ease),transform .18s var(--ease),box-shadow .18s var(--ease),background .18s var(--ease)}
+  select:hover,button:hover{border-color:var(--accent);transform:translateY(-1px)}
+  select:focus-visible,button:focus-visible{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px rgba(207,172,110,.5)}
+  button.primary{background:linear-gradient(180deg,var(--accent-soft),var(--accent));color:#1a1206;border-color:var(--accent);font-weight:600;
+    box-shadow:0 1px 0 rgba(255,255,255,.25) inset}
+  .seg{display:flex;gap:6px;flex-wrap:wrap}
+  .seg button{font-size:12px;padding:6px 11px}
+  .seg button.active{background:var(--accent2);color:#06121d;border-color:var(--accent2);font-weight:600}
+  .status{font-size:11.5px;color:var(--dim);margin-bottom:16px;font-family:ui-monospace,Menlo,monospace}
+  .status b{color:var(--good)}
+  .chordname{font-size:16px;color:var(--accent);margin:0 0 12px;font-weight:600;letter-spacing:.01em}
+  .chordname .deg{color:var(--dim);font-weight:400;font-size:13px;margin-left:8px}
+  .sechead{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.14em;margin:24px 0 12px;
+    display:flex;align-items:center;gap:12px}
+  .sechead::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line),transparent)}
+  .grid{display:flex;flex-direction:column;gap:10px}
+  .voicing{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:14px 16px;display:grid;grid-template-columns:176px 1fr auto;gap:18px;align-items:center;
+    transition:border-color .2s var(--ease),box-shadow .2s var(--ease),transform .2s var(--ease)}
+  .voicing:hover{transform:translateY(-2px);border-color:#3a3340;box-shadow:0 8px 24px -14px rgba(0,0,0,.7)}
+  .voicing.highlight{border-color:var(--accent2);box-shadow:0 0 0 1px var(--accent2) inset}
+  .voicing.pulse{animation:pulse .42s var(--ease)}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(207,172,110,0)}30%{box-shadow:0 0 0 2px rgba(207,172,110,.55),0 0 22px -2px rgba(207,172,110,.5)}100%{box-shadow:0 0 0 0 rgba(207,172,110,0)}}
+  .voicing .vname{font-size:15px;font-weight:600}
+  .voicing .vdesc{font-size:12px;color:var(--dim);margin-top:3px;line-height:1.5}
+  .voicing .badge{display:inline-block;font-size:10px;padding:2px 8px;border-radius:20px;
+    background:var(--accent2);color:#06121d;margin-left:8px;vertical-align:middle;font-weight:600}
+  .voicing .badge.warn{background:var(--warn);color:#fff}
+  .tensions{font-size:12.5px;color:var(--accent);font-family:ui-monospace,Menlo,monospace;margin-top:6px;word-spacing:2px}
+  .meta{font-size:10px;color:var(--dim);font-family:ui-monospace,Menlo,monospace;margin-top:5px;letter-spacing:.02em}
+  .kbd{position:relative;height:66px;user-select:none}
+  .key{position:absolute;top:0;bottom:0;border:1px solid #000;border-radius:0 0 3px 3px;transition:background .16s var(--ease)}
+  .key.white{background:linear-gradient(180deg,#1f1f28,#191920)}
+  .key.black{background:linear-gradient(180deg,#101016,#08080c);height:62%;z-index:2;border-radius:0 0 2px 2px}
+  .key.on{background:linear-gradient(180deg,var(--accent-soft),var(--accent))}.key.on.black{background:linear-gradient(180deg,var(--accent-soft),var(--accent))}
+  .key.bass{background:linear-gradient(180deg,#8cb8de,var(--accent2))}.key.bass.black{background:linear-gradient(180deg,#8cb8de,var(--accent2))}
+  .key.root{background:#fff}.key.root.black{background:#fff}
+  .key .dot{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);font-size:8px;color:#1a1206;font-weight:700}
+  .playbtn{background:var(--surface2);border:1px solid var(--line);border-radius:var(--radius-sm);
+    width:44px;height:44px;font-size:16px;display:flex;align-items:center;justify-content:center;color:var(--ink);
+    transition:border-color .18s var(--ease),transform .12s var(--ease)}
+  .playbtn:hover{border-color:var(--accent);transform:translateY(-1px)}
+  .playbtn:active{transform:scale(.94)}
+  .footer{margin-top:26px;color:var(--dim);font-size:12px;border-top:1px solid var(--line);padding-top:16px;line-height:1.7}
+  .footer code{background:var(--surface2);padding:1px 5px;border-radius:5px;font-size:11px;font-family:ui-monospace,Menlo,monospace}
+  .playall{margin-left:auto}
+  @media(max-width:680px){body{padding:28px 16px}.voicing{grid-template-columns:1fr;gap:10px}.playall{margin-left:0;width:100%}}
+</style>
+</head>
+<body>
+  <h1>Voicing Lab <span class="sub">Same chord, stacked differently.</span></h1>
+  <p class="tagline">Hear Studio’s harmony philosophy: a lab for comparing one chord in 8 voicings plus inversions.</p>
+
+  <div class="controls">
+    <div class="field"><label>Root</label><select id="root"></select></div>
+    <div class="field"><label>Quality</label><select id="quality"></select></div>
+    <div class="field"><label>Inversion (Close row)</label>
+      <div class="seg" id="inv">
+        <button data-inv="0" class="active">Root</button>
+        <button data-inv="1">1st</button>
+        <button data-inv="2">2nd</button>
+        <button data-inv="3">3rd</button>
+      </div>
+    </div>
+    <div class="field"><label>Context preset</label>
+      <div class="seg" id="ctx">
+        <button data-ctx="solo" class="active">Solo piano</button>
+        <button data-ctx="stab">stab</button>
+        <button data-ctx="comp">comping</button>
+        <button data-ctx="ballad">ballad</button>
+        <button data-ctx="bossa">bossa</button>
+      </div>
+    </div>
+    <div class="field"><label>Playback</label>
+      <div class="seg" id="mode">
+        <button data-mode="block" class="active">Block</button>
+        <button data-mode="arp">Arpeggio</button>
+      </div>
+    </div>
+    <button class="primary playall" id="playAll"><svg viewBox="0 0 12 12" width="12" height="12" style="vertical-align:-1px"><path d="M3 2.2v7.6L9.5 6z" fill="currentColor"/></svg> Play in order</button>
+  </div>
+  <div class="status" id="status">Loading samples… (triangle wave until loaded)</div>
+
+  <div class="chordname" id="chordName"></div>
+  <div class="sechead">8 voicings</div>
+  <div class="grid" id="grid"></div>
+  <div class="sechead">Close inversions</div>
+  <div class="grid" id="gridInv"></div>
+
+  <div class="footer">
+    Degrees follow the major scale (Studio v7, I=0 II=2 III=4 IV=5 V=7 VI=9 VII=11).<br>
+    Blue key = lowest note (bass); lit white key = root. Meta = voices / range (semitones) / largest adjacent interval.<br>
+    The context preset marks “use this here” with a blue frame:
+    <code>solo=Close/Spread</code> <code>stab=Rootless</code> <code>comp=Drop2</code> <code>ballad=Spread/Drop3</code> <code>bossa=Rootless A/B</code>.
+  </div>
+
+<script>
+// ---- data (Studio v7) ----
+const ROOTS=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const ROOT_PC={C:0,"C#":1,D:2,"D#":3,E:4,F:5,"F#":6,G:7,"G#":8,A:9,"A#":10,B:11};
+const QUALITIES={
+  "maj7":{label:"maj7",iv:[0,4,7,11]},"min7":{label:"min7",iv:[0,3,7,10]},
+  "7":{label:"7",iv:[0,4,7,10]},"m7b5":{label:"m7♭5",iv:[0,3,6,10]},"dim7":{label:"dim7",iv:[0,3,6,9]},
+  "maj9":{label:"maj9",iv:[0,4,7,11,14]},"min9":{label:"min9",iv:[0,3,7,10,14]},"9":{label:"9",iv:[0,4,7,10,14]},
+  "13":{label:"13",iv:[0,4,7,10,14,21]},"min11":{label:"min11",iv:[0,3,7,10,14,17]},
+  "6":{label:"6",iv:[0,4,7,9]},"m6":{label:"m6",iv:[0,3,7,9]},"add9":{label:"add9",iv:[0,4,7,14]},
+  "7sus4":{label:"7sus4",iv:[0,5,7,10]},"mMaj7":{label:"mMaj7",iv:[0,3,7,11]},"7alt":{label:"7alt",iv:[0,4,10,15,20]},
+};
+// label by pitch class (unambiguous for octave-shifted inversions/Drop/Rootless)
+const TLABEL={0:"R",1:"♭9",2:"9",3:"♭3",4:"3",5:"11",6:"♯11",7:"5",8:"♭13",9:"13",10:"♭7",11:"7"};
+function tlabel(iv){const m=((iv%12)+12)%12;return TLABEL[m]||("+"+m);}
+const BASE=48;
+
+// ---- voicing generation ----
+function closeV(iv){return [...iv];}
+function shellV(iv){const t=iv.find(x=>[3,4].includes(x%12))??iv[1];const s=iv.find(x=>[10,11].includes(x%12));
+  const o=[0];if(t!=null)o.push(t);if(s!=null)o.push(s);return [...new Set(o)].sort((a,b)=>a-b);}
+function chordTones(iv){
+  const find=arr=>{const f=iv.find(x=>arr.includes(x%12));return f===undefined?null:f;};
+  return {
+    third:find([3,4]), fifth:find([6,7,8]), seventh:find([10,11]),
+    ninth: iv.some(x=>x%12===2)?14:null, // only qualities with a 9th
+  };
+}
+function rootlessA(iv){ // 3-5-7-9 (3rd at bottom)
+  const c=chordTones(iv);
+  const t=[c.third,c.fifth,c.seventh,c.ninth].filter(x=>x!=null);
+  return (t.length?t:iv.filter(x=>x!==0)).sort((a,b)=>a-b);
+}
+function rootlessB(iv){ // 7-9-3-5 (7th at bottom)
+  const c=chordTones(iv);
+  const low=[c.seventh,c.ninth].filter(x=>x!=null);
+  const high=[c.third,c.fifth].filter(x=>x!=null).map(x=>x+12);
+  const v=[...low,...high];
+  return (v.length?v:rootlessA(iv)).sort((a,b)=>a-b);
+}
+function drop2V(iv){let v=[...iv].sort((a,b)=>a-b);if(v.length<3)return v;const i=v.length-2;v=[...v];v[i]-=12;return v.sort((a,b)=>a-b);}
+function drop3V(iv){let v=[...iv].sort((a,b)=>a-b);if(v.length<4)return drop2V(iv);const i=v.length-3;v=[...v];v[i]-=12;return v.sort((a,b)=>a-b);}
+function quartalV(iv){const start=iv.includes(3)?3:(iv.includes(5)?0:0);let n=start,o=[start];for(let k=0;k<3;k++){n+=5;o.push(n);}return o;}
+function spreadV(iv){
+  const third=iv.find(x=>[3,4].includes(x%12)),sev=iv.find(x=>[10,11].includes(x%12));
+  const nine=iv.find(x=>[2,14].includes(x%12))??null,thir=iv.find(x=>[9,21].includes(x%12))??null;
+  let o=[-12,0];if(third!=null)o.push(third);if(sev!=null)o.push(sev);
+  if(nine!=null)o.push((nine%12)+12);if(thir!=null)o.push((thir%12)+12);
+  o=[...new Set(o)].sort((a,b)=>a-b);if(o.length>6)o=o.slice(0,6);return o;
+}
+function inversion(iv,n){ // close inversion: raise lowest n notes by +12
+  let v=[...iv].sort((a,b)=>a-b);n=Math.min(n,v.length-1);
+  for(let i=0;i<n;i++)v[i]+=12;
+  return v.sort((a,b)=>a-b);
+}
+const VOICINGS=[
+  {key:"close",name:"Close",gen:closeV,desc:"Close position. Root position with root; the most neutral"},
+  {key:"drop2",name:"Drop2",gen:drop2V,desc:"Drop the 2nd voice from the top an octave. Opens the inner voices, more mature (comping staple)"},
+  {key:"drop3",name:"Drop3",gen:drop3V,desc:"Drop the 3rd voice from the top. An even wider open voicing"},
+  {key:"rootlessA",name:"Rootless A",gen:rootlessA,desc:"Bill Evans. 3rd at the bottom (3-5-7-9). Works when the bass is elsewhere"},
+  {key:"rootlessB",name:"Rootless B",gen:rootlessB,desc:"Bill Evans. 7th at the bottom (7-9-3-5). Alternate with Type A for smooth motion"},
+  {key:"quartal",name:"Quartal",gen:quartalV,desc:"Stacked fourths. Floating sound that blurs the key (modal)"},
+  {key:"shell",name:"Shell",gen:shellV,desc:"Root + 3rd + 7th guide tones only. The bare skeleton"},
+  {key:"spread",name:"Spread",gen:spreadV,desc:"4-5 voices with tensions spread wide. Studio’s sweet spot"},
+];
+const CTX_HL={solo:["close","spread"],stab:["rootlessA","rootlessB"],comp:["drop2"],ballad:["spread","drop3"],bossa:["rootlessA","rootlessB"]};
+let currentCtx="solo",currentMode="block",currentInv=0;
+
+const $root=document.getElementById("root"),$qual=document.getElementById("quality"),
+  $grid=document.getElementById("grid"),$gridInv=document.getElementById("gridInv"),
+  $name=document.getElementById("chordName"),$status=document.getElementById("status");
+ROOTS.forEach(r=>{const o=document.createElement("option");o.value=r;o.textContent=r;$root.appendChild(o);});
+Object.entries(QUALITIES).forEach(([k,v])=>{const o=document.createElement("option");o.value=k;o.textContent=v.label;$qual.appendChild(o);});
+$root.value="D";$qual.value="min9";
+
+let _rootAbs=0;
+function noteToIv(n){return n-_rootAbs;}
+function keyboard(notesAbs,rootPc){
+  const LO=-15,HI=27,isBlack=pc=>[1,3,6,8,10].includes(((pc%12)+12)%12);
+  const whites=[];for(let n=LO;n<=HI;n++)if(!isBlack(n))whites.push(n);
+  const kw=100/whites.length,set=new Set(notesAbs),bass=Math.min(...notesAbs);
+  let html=`<div class="kbd"><div class="keys" style="--kw:${kw}%">`,wi=0;
+  for(let n=LO;n<=HI;n++){
+    const black=isBlack(n),on=set.has(n),isRoot=on&&(((n%12)+12)%12)===rootPc,isBass=on&&n===bass;
+    const cls=isBass?"bass":(isRoot?"root":(on?"on":""));
+    if(!black){html+=`<div class="key white ${cls}" style="left:${wi*kw}%">`+(on?`<span class="dot">${tlabel(noteToIv(n))}</span>`:``)+`</div>`;wi++;}
+    else{html+=`<div class="key black ${cls}" style="left:${wi*kw-kw*0.32}%;width:${kw*0.64}%">`+(on?`<span class="dot">${tlabel(noteToIv(n))}</span>`:``)+`</div>`;}
+  }
+  return html+`</div></div>`;
+}
+function metaOf(rel){
+  const s=[...rel].sort((a,b)=>a-b);
+  let maxGap=0;for(let i=1;i<s.length;i++)maxGap=Math.max(maxGap,s[i]-s[i-1]);
+  return `${rel.length} voices / range ${s[s.length-1]-s[0]} st / max ${maxGap}`;
+}
+function card(v,iv,pc,hl,warn){
+  const rel=v.gen(iv),abs=rel.map(x=>BASE+pc+x);
+  const tens=rel.slice().sort((a,b)=>a-b).map(tlabel).join("  ");
+  const div=document.createElement("div");
+  div.className="voicing"+(hl?" highlight":"");
+  div.innerHTML=`<div><div class="vname">${v.name}${hl?`<span class="badge ${warn?'warn':''}">${warn?'Thin on its own':'Fits this context ◎'}</span>`:''}</div>
+      <div class="vdesc">${v.desc}</div><div class="tensions">${tens}</div><div class="meta">${metaOf(rel)}</div></div>
+    <div>${keyboard(abs,pc)}</div><button class="playbtn"><svg viewBox="0 0 12 12" width="12" height="12" style="vertical-align:-1px"><path d="M3 2.2v7.6L9.5 6z" fill="currentColor"/></svg></button>`;
+  div.querySelector(".playbtn").onclick=()=>{playChord(abs);div.classList.remove("pulse");void div.offsetWidth;div.classList.add("pulse");};
+  return div;
+}
+function render(){
+  const r=$root.value,q=$qual.value,pc=ROOT_PC[r],iv=QUALITIES[q].iv;
+  _rootAbs=BASE+pc;
+  $name.innerHTML=`${r}${QUALITIES[q].label} <span class="deg">— 8 voicings + inversions</span>`;
+  $grid.innerHTML="";
+  VOICINGS.forEach(v=>{
+    const hl=CTX_HL[currentCtx].includes(v.key);
+    const warn=(v.key.startsWith("rootless")&&(currentCtx==="solo"));
+    $grid.appendChild(card(v,iv,pc,hl,warn));
+  });
+  // inversions
+  $gridInv.innerHTML="";
+  const names=["Root position","1st inversion (3rd in bass)","2nd inversion (5th in bass)","3rd inversion (7th in bass)"];
+  for(let n=0;n<Math.min(4,iv.length);n++){
+    const v={key:"inv"+n,name:names[n],gen:(x)=>inversion(x,n),desc:n===0?"Root is the lowest note":"Inverting changes the bass, shifting the sound’s center of gravity"};
+    $gridInv.appendChild(card(v,iv,pc,n===currentInv,false));
+  }
+}
+
+// ---- sound source (Sampler piano + fallback) ----
+let sampler=null,fallback=null,ready=false;
+fallback=new Tone.PolySynth(Tone.Synth,{oscillator:{type:"triangle"},envelope:{attack:.01,decay:.3,sustain:.4,release:1.4}}).toDestination();
+fallback.volume.value=-12;
+function initSampler(){
+  sampler=new Tone.Sampler({
+    urls:{A1:"A1.mp3",C2:"C2.mp3","D#2":"Ds2.mp3","F#2":"Fs2.mp3",A2:"A2.mp3",C3:"C3.mp3","D#3":"Ds3.mp3","F#3":"Fs3.mp3",
+      A3:"A3.mp3",C4:"C4.mp3","D#4":"Ds4.mp3","F#4":"Fs4.mp3",A4:"A4.mp3",C5:"C5.mp3","D#5":"Ds5.mp3","F#5":"Fs5.mp3",A5:"A5.mp3",C6:"C6.mp3"},
+    baseUrl:"https://tonejs.github.io/audio/salamander/",
+    onload:()=>{ready=true;$status.innerHTML="Sound:  <b>Salamander Grand Piano</b> loaded.";},
+    onerror:()=>{$status.textContent="Sample load failed — using triangle wave (check your connection).";}
+  }).toDestination();
+  sampler.volume.value=-6;
+}
+function voice(){return (ready&&sampler)?sampler:fallback;}
+function midiToNote(m){const n=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"][((m%12)+12)%12];return n+(Math.floor(m/12)-1);}
+async function playChord(abs){
+  await Tone.start();if(!sampler)initSampler();
+  const v=voice(),t=Tone.now();
+  if(currentMode==="arp"){let tt=t;abs.slice().sort((a,b)=>a-b).forEach(m=>{v.triggerAttackRelease(midiToNote(m),0.5,tt);tt+=0.16;});}
+  else v.triggerAttackRelease(abs.map(midiToNote),1.4,t);
+}
+document.getElementById("playAll").onclick=async()=>{
+  await Tone.start();if(!sampler)initSampler();
+  const r=$root.value,q=$qual.value,pc=ROOT_PC[r],iv=QUALITIES[q].iv,v=voice();
+  let t=Tone.now();const cards=[...$grid.children];
+  VOICINGS.forEach((vo,i)=>{
+    const abs=vo.gen(iv).map(x=>BASE+pc+x);
+    v.triggerAttackRelease(abs.map(midiToNote),0.9,t);
+    const card=cards[i];
+    setTimeout(()=>{cards.forEach(c=>c.style.outline="");if(card)card.style.outline="2px solid var(--accent)";},(t-Tone.now())*1000);
+    t+=1.0;
+  });
+  setTimeout(()=>cards.forEach(c=>c.style.outline=""),(t-Tone.now())*1000+400);
+};
+
+document.getElementById("ctx").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  currentCtx=b.dataset.ctx;[...e.currentTarget.children].forEach(x=>x.classList.toggle("active",x===b));render();});
+document.getElementById("mode").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  currentMode=b.dataset.mode;[...e.currentTarget.children].forEach(x=>x.classList.toggle("active",x===b));});
+document.getElementById("inv").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  currentInv=+b.dataset.inv;[...e.currentTarget.children].forEach(x=>x.classList.toggle("active",x===b));render();});
+$root.onchange=render;$qual.onchange=render;
+render();
+</script>
+<script src="../bridge.js"></script>
+</body>
+</html>
